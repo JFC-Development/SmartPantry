@@ -12,6 +12,7 @@ import {
 } from '@abp/ng.theme.shared';
 import { PantryComponent } from './pantry.component';
 import { PantryItemService, PantryItemDto } from '../proxy/despensa';
+import { ProductService } from '../proxy/products';
 
 @Pipe({ name: 'abpLocalization' })
 class StubLocalizationPipe implements PipeTransform {
@@ -49,11 +50,13 @@ const ITEM_SIN_DATOS: PantryItemDto = {
 describe('PantryComponent', () => {
   const pantryService = {
     getList: vi.fn(),
+    create: vi.fn(),
     update: vi.fn(),
     markAsConsumed: vi.fn(),
     delete: vi.fn(),
   };
   const confirmation = { warn: vi.fn() };
+  const productService = { getList: vi.fn() }; 
 
   async function crear(getList: () => unknown) {
     pantryService.getList.mockReturnValue(getList());
@@ -73,6 +76,7 @@ describe('PantryComponent', () => {
       providers: [
         { provide: PantryItemService, useValue: pantryService },
         { provide: ConfirmationService, useValue: confirmation },
+        { provide: ProductService, useValue: productService },
       ],
     });
     TestBed.overrideComponent(PantryComponent, {
@@ -191,5 +195,82 @@ describe('PantryComponent', () => {
 
     expect(confirmation.warn).toHaveBeenCalledTimes(1);
     expect(pantryService.delete).not.toHaveBeenCalled();
+  });
+  
+  describe('alta de ítems', () => {
+    const PRODUCTO = { id: 'p1', codigoBarras: '123', nombre: 'Leche', marca: 'La Serenísima' };
+
+    async function abrirAlta() {
+      const fixture = await crear(() => of({ items: [], totalCount: 0 }));
+      productService.getList.mockReturnValue(of({ items: [PRODUCTO], totalCount: 1 }));
+      const c = fixture.componentInstance;
+      c.openAdd();
+      return c;
+    }
+
+    it('abre en modo alta, carga los productos y exige elegir uno', async () => {
+      const c = await abrirAlta();
+
+      expect(c.isAdding()).toBe(true);
+      expect(c.isModalOpen()).toBe(true);
+      expect(productService.getList).toHaveBeenCalledTimes(1);
+      expect(c.products()).toEqual([PRODUCTO]);
+      expect(c.form.controls.productoId.invalid).toBe(true);
+    });
+
+    it('no llama al servicio si no se eligió producto', async () => {
+      const c = await abrirAlta();
+
+      c.save();
+
+      expect(c.form.controls.productoId.invalid).toBe(true);
+      expect(pantryService.create).not.toHaveBeenCalled();
+    });
+
+    it('envía el alta con los datos correctos', async () => {
+      const c = await abrirAlta();
+      pantryService.create.mockReturnValue(of(ITEM_COMPLETO));
+
+      c.form.controls.productoId.setValue('p1');
+      c.form.controls.cantidad.setValue(2);
+      c.form.controls.unidad.setValue(' kg ');
+      c.form.controls.fecha.setValue('2027-03-10');
+      c.save();
+
+      expect(pantryService.create).toHaveBeenCalledTimes(1);
+      expect(pantryService.create).toHaveBeenCalledWith(
+        {
+          productoId: 'p1',
+          cantidad: 2,
+          unidad: 'kg',
+          fechaVencimiento: '2027-03-10T00:00:00',
+        },
+        { skipHandleError: true },
+      );
+      expect(c.isModalOpen()).toBe(false);
+    });
+
+    it('marca el error del selector si falla la carga de productos', async () => {
+      const fixture = await crear(() => of({ items: [], totalCount: 0 }));
+      productService.getList.mockReturnValue(throwError(() => new Error('fallo')));
+      const c = fixture.componentInstance;
+
+      c.openAdd();
+
+      expect(c.productsError()).toBe(true);
+      expect(c.productsLoading()).toBe(false);
+    });
+
+    it('muestra el error de alta y deja el modal abierto si create falla', async () => {
+      const c = await abrirAlta();
+      pantryService.create.mockReturnValue(throwError(() => new Error('fallo')));
+
+      c.form.controls.productoId.setValue('p1');
+      c.save();
+
+      expect(c.saveError()).toBe(true);
+      expect(c.saving()).toBe(false);
+      expect(c.isModalOpen()).toBe(true);
+    });
   });
 });

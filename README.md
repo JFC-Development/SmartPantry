@@ -51,11 +51,12 @@ yarn start
 
 ## Pantalla "Mi despensa" (TP10)
 
-Pantalla Angular (RF-11, con RF-09 para datos faltantes) que lista los ítems de despensa del usuario logueado y permite editarlos, marcarlos como consumidos y eliminarlos.
+Pantalla Angular (RF-10 y RF-11, con RF-09 para datos faltantes) que lista los ítems de despensa del usuario logueado y permite agregarlos, editarlos, marcarlos como consumidos y eliminarlos.
 
 - **Ruta del componente:** `angular/src/app/pantry`
 - **Acceso a la API:** proxies generados por ABP (`angular/src/app/proxy/despensa`), no hay llamadas HTTP escritas a mano.
 - **Edición:** formulario reactivo con validación de cantidad (no negativa), unidad (máx. 20 caracteres) y fecha de vencimiento.
+- **Alta:** el botón "Agregar a mi despensa" abre el mismo modal de edición con un selector de producto obligatorio (productos ya guardados), más cantidad, unidad y fecha opcionales.
 - **Eliminar:** pide confirmación antes de llamar al servidor.
 - **Localización:** textos en español e inglés mediante claves `::Pantry:...`.
 - **Seguridad:** el BackEnd solo permite operar sobre ítems propios; un ítem ajeno responde 404.
@@ -70,8 +71,17 @@ Un ítem consumido no vuelve a "en stock": solo puede editarse o eliminarse de f
 ### Uso de ListService
 El listado de despensa es paginado (`getList` recibe `skipCount` y `maxResultCount`), por eso el componente usa `ListService` para administrar la página actual y recargar la lista después de editar, consumir o eliminar.
 
+### Agregar a despensa (RF-10)
+- **Duplicados permitidos:** el mismo producto se puede agregar más de una vez, por ejemplo dos paquetes con distinto vencimiento. Cada ítem conserva su propia fecha y cantidad; fusionarlos obligaría a perder una de las fechas o a sumar unidades que pueden ser incompatibles.
+- **Estado y dueño fijados por el servidor:** el alta siempre crea el ítem como `EnStock` y toma el propietario del usuario autenticado. El DTO de alta no tiene campos de estado ni de propietario.
+- **Validación en el dominio:** la entidad `ItemDespensa` rechaza cantidades negativas y unidades demasiado largas al construirse, además de la validación del DTO.
+- **Producto inexistente:** responde 404 (`POST /api/app/pantry-item`).
+- **Fechas pasadas:** no se rechazan, para poder registrar un producto que ya venció. Queda para RF-13 mostrarlos como vencidos.
+- **Selector de productos:** lista hasta 1000 productos ordenados por nombre, sin búsqueda por texto. Es una limitación conocida si el catálogo crece.
+- **Limitación conocida (RF-08):** hoy la base no garantiza un único producto por código de barras, por lo que el selector puede mostrar productos repetidos. Se resolverá en la tarea de RF-08.
+
 ### Criterio de fechas
-La fecha de vencimiento se trata como **fecha de calendario local**, sin conversión de zona horaria. En la pantalla, al editar se toma solo la parte `yyyy-MM-dd` y se envía como `T00:00:00`; en la lista se muestra con el formato de la configuración regional de la aplicación (`DatePipe`).
+La fecha de vencimiento se trata como **fecha de calendario local**, sin conversión de zona horaria. En la pantalla, al editar o agregar se toma solo la parte `yyyy-MM-dd` y se envía como `T00:00:00`; en la lista se muestra con el formato de la configuración regional de la aplicación (`DatePipe`).
 
 Este criterio **coincide con el del worker de vencimientos del TP08**, que calcula "hoy" con la fecha local del servidor (`DateTime.Now.Date`) y compara solo la parte de día de `FechaVencimiento`, sin considerar la hora. Además, el worker solo avisa sobre ítems en estado `EnStock`, por lo que un ítem consumido deja de generar advertencias.
 

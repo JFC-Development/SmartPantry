@@ -1,6 +1,9 @@
 <div class="card">
-  <div class="card-header">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <h5 class="card-title mb-0">{{ '::Pantry:Title' | abpLocalization }}</h5>
+    <button type="button" class="btn btn-primary btn-sm" (click)="openAdd()">
+      {{ '::Pantry:Add' | abpLocalization }}
+    </button>
   </div>
   <div class="card-body">
     @if (isLoading()) {
@@ -94,15 +97,51 @@
 </div>
 <abp-modal [visible]="isModalOpen()" (visibleChange)="isModalOpen.set($event)">
   <ng-template #abpHeader>
-    <h3>{{ '::Pantry:Edit' | abpLocalization }}: {{ editing()?.nombreProducto }}</h3>
+    @if (isAdding()) {
+      <h3>{{ '::Pantry:AddTitle' | abpLocalization }}</h3>
+    } @else {
+      <h3>{{ '::Pantry:Edit' | abpLocalization }}: {{ editing()?.nombreProducto }}</h3>
+    }
   </ng-template>
 
   <ng-template #abpBody>
     <form [formGroup]="form" (ngSubmit)="save()" novalidate>
       @if (saveError()) {
-        <div class="alert alert-danger" role="alert">{{ '::Pantry:SaveError' | abpLocalization }}</div>
+               <div class="alert alert-danger" role="alert">
+          {{ (isAdding() ? '::Pantry:AddError' : '::Pantry:SaveError') | abpLocalization }}
+        </div>
       }
-
+      @if (isAdding()) {
+        <div class="mt-2">
+          <label for="pantry-product">{{ '::Pantry:Product' | abpLocalization }}</label>
+          @if (productsLoading()) {
+            <div class="text-muted" role="status">
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              {{ '::Pantry:Loading' | abpLocalization }}
+            </div>
+          } @else if (productsError()) {
+            <div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="alert">
+              <span>{{ '::Pantry:ProductsLoadError' | abpLocalization }}</span>
+              <button type="button" class="btn btn-outline-danger btn-sm" (click)="loadProducts()">
+                {{ '::Pantry:Retry' | abpLocalization }}
+              </button>
+            </div>
+          } @else if (products().length === 0) {
+            <div class="text-muted fst-italic">{{ '::Pantry:NoProducts' | abpLocalization }}</div>
+          } @else {
+            <select id="pantry-product" class="form-select" formControlName="productoId"
+                    [class.is-invalid]="form.controls.productoId.invalid && form.controls.productoId.touched">
+              <option value="">{{ '::Pantry:SelectProduct' | abpLocalization }}</option>
+              @for (p of products(); track p.id) {
+                <option [value]="p.id">{{ p.nombre }}{{ p.marca ? ' - ' + p.marca : '' }}</option>
+              }
+            </select>
+            @if (form.controls.productoId.invalid && form.controls.productoId.touched) {
+              <div class="invalid-feedback d-block">{{ '::Pantry:ProductRequired' | abpLocalization }}</div>
+            }
+          }
+        </div>
+      }
       <div class="mt-2">
         <label for="pantry-quantity">{{ '::Pantry:Quantity' | abpLocalization }}</label>
         <input type="number" step="any" id="pantry-quantity" class="form-control" formControlName="cantidad"
