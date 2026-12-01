@@ -45,7 +45,28 @@ public class PantryItemAppService : ApplicationService, IPantryItemAppService
         var dtos = await MapearAsync(items);
         return new PagedResultDto<PantryItemDto>(total, dtos);
     }
+    public virtual async Task<PantryItemDto> CreateAsync(CreatePantryItemDto input)
+    {
+        var userId = GetUserId();
 
+        var producto = await _productRepository.FindAsync(input.ProductoId);
+        if (producto == null)
+        {
+            throw new EntityNotFoundException(typeof(Product), input.ProductoId);
+        }
+
+        var item = new ItemDespensa(
+            GuidGenerator.Create(),
+            userId,
+            producto.Id,
+            ItemDespensaConsts.EstadoEnStock,
+            input.FechaVencimiento,
+            input.Cantidad,
+            input.Unidad);
+
+        await _itemRepository.InsertAsync(item);
+        return (await MapearAsync(new List<ItemDespensa> { item })).Single();
+    }
     public virtual async Task<PantryItemDto> UpdateAsync(Guid id, UpdatePantryItemDto input)
     {
         var item = await ObtenerPropioAsync(id);
