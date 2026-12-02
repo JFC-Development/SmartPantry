@@ -20,14 +20,19 @@ namespace SmartPantry.Despensa
         public ItemDespensa(Guid id, Guid propietarioId, Guid productoId, string estado, DateTime? fechaVencimiento, decimal? cantidad, string? unidad)
             : base(id)
         {
+            if (cantidad.HasValue && cantidad.Value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(cantidad), "La cantidad no puede ser negativa.");
+            }
+            Check.Length(unidad, nameof(unidad), ItemDespensaConsts.MaxUnidadLength);
+
             PropietarioId = propietarioId;
             ProductoId = productoId;
             Estado = estado;
             FechaVencimiento = fechaVencimiento;
             Cantidad = cantidad;
-            Unidad = unidad;
+            Unidad = string.IsNullOrWhiteSpace(unidad) ? null : unidad.Trim();
         }
-
         public void Actualizar(decimal? cantidad, string? unidad, DateTime? fechaVencimiento)
         {
             if (cantidad.HasValue && cantidad.Value < 0)

@@ -70,6 +70,14 @@
     "Pantry:UnitTooLong": "La unidad es demasiado larga (máximo 20 caracteres).",
     "Pantry:ConfirmDeleteTitle": "¿Eliminar el ítem?",
     "Pantry:ConfirmDelete": "Este ítem se quitará de tu despensa.",
-    "Pantry:SaveError": "No pudimos guardar los cambios."
+    "Pantry:SaveError": "No pudimos guardar los cambios.",
+    "Pantry:Add": "Agregar a mi despensa",
+    "Pantry:AddTitle": "Agregar a mi despensa",
+    "Pantry:SelectProduct": "Elegí un producto",
+    "Pantry:ProductRequired": "Elegí un producto de la lista.",
+    "Pantry:NoProducts": "Todavía no hay productos guardados para agregar.",
+    "Pantry:ProductsLoadError": "No pudimos cargar los productos. Intentá de nuevo.",
+    "Pantry:AddError": "No pudimos agregar el ítem a tu despensa."
+
   }
 }

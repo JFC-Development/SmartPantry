@@ -74,6 +74,13 @@
     "Pantry:UnitTooLong": "The unit is too long (maximum 20 characters).",
     "Pantry:ConfirmDeleteTitle": "Delete item?",
     "Pantry:ConfirmDelete": "This item will be removed from your pantry.",
-    "Pantry:SaveError": "We couldn't save the changes."
+    "Pantry:SaveError": "We couldn't save the changes.",
+    "Pantry:Add": "Add to my pantry",
+    "Pantry:AddTitle": "Add to my pantry",
+    "Pantry:SelectProduct": "Choose a product",
+    "Pantry:ProductRequired": "Choose a product from the list.",
+    "Pantry:NoProducts": "There are no saved products to add yet.",
+    "Pantry:ProductsLoadError": "We couldn't load the products. Please try again.",
+    "Pantry:AddError": "We couldn't add the item to your pantry."
   }
 }

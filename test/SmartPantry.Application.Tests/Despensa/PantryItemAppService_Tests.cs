@@ -54,6 +54,18 @@ public abstract class PantryItemAppService_Tests<TStartupModule> : SmartPantryAp
 
     private Task<ItemDespensa?> BuscarEnBaseAsync(Guid id) =>
         WithUnitOfWorkAsync(() => _items.FindAsync(id));
+    private async Task<Guid> SembrarProductoAsync(string nombreProducto = "Producto de prueba")
+    {
+        var productoId = Guid.NewGuid();
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await _products.InsertAsync(new Product(
+                productoId, Guid.NewGuid().ToString("N")[..13], nombreProducto));
+        });
+
+        return productoId;
+    }
 
     [Fact]
     public async Task Should_List_Only_Own_Items_With_Product_Name()
@@ -199,4 +211,107 @@ public abstract class PantryItemAppService_Tests<TStartupModule> : SmartPantryAp
 
         (await BuscarEnBaseAsync(ajeno)).ShouldNotBeNull();
     }
+
+        [Fact]
+    public async Task Should_Create_Item_For_Current_User_As_EnStock()
+    {
+        var productoId = await SembrarProductoAsync("Yerba mate");
+        var fecha = new DateTime(2027, 3, 10);
+
+        var dto = await _service.CreateAsync(new CreatePantryItemDto
+        {
+            ProductoId = productoId,
+            Cantidad = 3,
+            Unidad = "  kg  ",
+            FechaVencimiento = fecha
+        });
+
+        dto.Id.ShouldNotBe(Guid.Empty);
+        dto.ProductoId.ShouldBe(productoId);
+        dto.NombreProducto.ShouldBe("Yerba mate");
+        dto.Estado.ShouldBe(ItemDespensaConsts.EstadoEnStock);
+        dto.Cantidad.ShouldBe(3);
+        dto.Unidad.ShouldBe("kg");              // se normaliza (Trim)
+        dto.FechaVencimiento.ShouldBe(fecha);
+
+        var enBase = await BuscarEnBaseAsync(dto.Id);
+        enBase.ShouldNotBeNull();
+        enBase.PropietarioId.ShouldBe(_currentUser.Id!.Value);
+        enBase.Estado.ShouldBe(ItemDespensaConsts.EstadoEnStock);
+    }
+
+    [Fact]
+    public async Task Should_Create_Item_Without_Optional_Data()
+    {
+        var productoId = await SembrarProductoAsync();
+
+        var dto = await _service.CreateAsync(new CreatePantryItemDto { ProductoId = productoId });
+
+        dto.Cantidad.ShouldBeNull();
+        dto.Unidad.ShouldBeNull();
+        dto.FechaVencimiento.ShouldBeNull();
+        dto.Estado.ShouldBe(ItemDespensaConsts.EstadoEnStock);
+    }
+
+    [Fact]
+    public async Task Should_Not_Create_Item_For_Nonexistent_Product()
+    {
+        await Should.ThrowAsync<EntityNotFoundException>(async () =>
+        {
+            await _service.CreateAsync(new CreatePantryItemDto { ProductoId = Guid.NewGuid() });
+        });
+
+        await Should.ThrowAsync<EntityNotFoundException>(async () =>
+        {
+            await _service.CreateAsync(new CreatePantryItemDto { ProductoId = Guid.Empty });
+        });
+    }
+
+    [Fact]
+    public async Task Should_Not_Create_Item_With_Negative_Quantity()
+    {
+        var productoId = await SembrarProductoAsync();
+
+        var ex = await Assert.ThrowsAsync<AbpValidationException>(async () =>
+        {
+            await _service.CreateAsync(new CreatePantryItemDto { ProductoId = productoId, Cantidad = -1 });
+        });
+
+        ex.ValidationErrors.ShouldContain(e => e.MemberNames.Any(m => m == "Cantidad"));
+    }
+
+    [Fact]
+    public async Task Should_Allow_Same_Product_Twice_With_Different_Expiry_Dates()
+    {
+        var productoId = await SembrarProductoAsync("Leche");
+
+        var primero = await _service.CreateAsync(new CreatePantryItemDto
+        {
+            ProductoId = productoId,
+            FechaVencimiento = new DateTime(2027, 1, 10)
+        });
+        var segundo = await _service.CreateAsync(new CreatePantryItemDto
+        {
+            ProductoId = productoId,
+            FechaVencimiento = new DateTime(2027, 2, 20)
+        });
+
+        primero.Id.ShouldNotBe(segundo.Id);
+
+        var lista = await _service.GetListAsync(
+            new PagedAndSortedResultRequestDto { SkipCount = 0, MaxResultCount = 1000 });
+        lista.Items.Count(i => i.ProductoId == productoId).ShouldBe(2);
+    }
+
+    [Fact]
+    public void Should_Not_Build_Item_With_Negative_Quantity_In_Domain()
+    {
+        // Prueba directa de la entidad: la regla vive en el dominio,
+        // aunque alguien se saltee la validación del DTO.
+        Should.Throw<ArgumentOutOfRangeException>(() =>
+            new ItemDespensa(
+                Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                ItemDespensaConsts.EstadoEnStock, null, -5, "kg"));
+    }
+    
 }

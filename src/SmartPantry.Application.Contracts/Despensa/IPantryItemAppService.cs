@@ -9,6 +9,8 @@ public interface IPantryItemAppService : IApplicationService
 {
     Task<PagedResultDto<PantryItemDto>> GetListAsync(PagedAndSortedResultRequestDto input);
 
+    Task<PantryItemDto> CreateAsync(CreatePantryItemDto input);
+
     Task<PantryItemDto> UpdateAsync(Guid id, UpdatePantryItemDto input);
 
     Task<PantryItemDto> MarkAsConsumedAsync(Guid id);
